@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Klet – 3D predogled</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171a1c;font-family:system-ui;color:#fff}
+#view{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:fixed;top:12px;left:12px;right:12px;text-align:center;font-size:13px;color:#e5e8e9;text-shadow:0 2px 5px #000;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff99;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#joy{position:fixed;left:22px;bottom:25px;width:118px;height:118px;border-radius:50%;background:#ffffff1c;border:1px solid #ffffff55;touch-action:none}
+#nub{position:absolute;left:35px;top:35px;width:48px;height:48px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff99}
+#look{position:fixed;right:0;bottom:0;width:58%;height:58%;touch-action:none}
+#tag{position:fixed;right:12px;top:12px;background:#0008;padding:7px 10px;border-radius:8px;font-size:11px;color:#ddd}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hint">Povleci desno stran zaslona za pogled • Leva palica za hojo</div>
+<div id="cross"></div><div id="tag">3D PREDOGLED · KLET</div>
+<div id="joy"><div id="nub"></div></div><div id="look"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+const THREE = window.THREE;
+
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x737b80);
+scene.fog=new THREE.Fog(0x737b80,13,31);
+const camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.05,80);
+camera.position.set(0,1.62,-4.25);
+let yaw=0,pitch=0;
+const hemi=new THREE.HemisphereLight(0xb9c5ce,0x353330,1.0);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xc5d0d7,1.4);sun.position.set(-5,9,-7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const fill=new THREE.PointLight(0x9caebd,22,12);fill.position.set(-2.2,6.6,-4.1);scene.add(fill);
+
+function mat(color,rough=.9,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
+const concrete=mat(0x777a79), floorMat=mat(0x555957), ceilingMat=mat(0x686b6b);
+const metal=mat(0x777b79,.72,.72), rusty=mat(0x76513b,.82,.55), white=mat(0xe1e0d9,.8), black=mat(0x151718,.45,.5);
+function box(name,x,y,z,w,h,d,m, parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.name=name;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function group(name){const g=new THREE.Group();g.name=name;scene.add(g);return g}
+
+// Room dimensions ~5 x 3 metres represented at 3.6 x 2.2 x 1.8 scene units.
+box('Betonska tla',0,-.13,0,9,.26,5.4,floorMat);
+box('Strop',0,3.55,0,9,.22,5.4,ceilingMat);
+box('Zadnja stena',0,1.7,2.7,9,3.5,.22,concrete);
+box('Leva stena',-4.5,1.7,0,.22,3.5,5.4,concrete);
+box('Desna stena',4.5,1.7,0,.22,3.5,5.4,concrete);
+// Front wall segmented around narrow high window and door.
+const front=-2.7;
+box('Sprednja stena spodaj',0,.95,front,9,1.9,.22,concrete);
+box('Sprednja stena nad oknom',-1.05,3.0,front,4.7,1.0,.22,concrete);
+box('Sprednja stena levo',-3.95,2.3,front,1.1,2.1,.22,concrete);
+box('Sprednja stena med odprtinama',1.25,2.3,front,1.1,2.1,.22,concrete);
+box('Sprednja stena desno',4.05,1.75,front,.9,3.5,.22,concrete);
+
+// Door on the right, plain white, black handle.
+box('Navadna bela vrata',2.75,1.05,front-.13,1.45,2.1,.10,white);
+box('Črna kljuka',3.25,1.05,front-.22,.08,.08,.22,black);
+
+// Window, cloudy glass and rusted bars.
+const wx=-1.05, wy=2.48, ww=2.35, wh=.62;
+const glass=new THREE.Mesh(new THREE.BoxGeometry(ww,wh,.035),new THREE.MeshStandardMaterial({color:0x9daeb5,transparent:true,opacity:.38,roughness:.25}));
+glass.position.set(wx,wy,front-.16);scene.add(glass);
+for(const x of [wx-ww/2,wx+ww/2])box('Okenski okvir',x,wy,front-.2,.09,wh+.12,.12,metal);
+for(const y of [wy-wh/2,wy+wh/2])box('Okenski okvir',wx,y,front-.2,ww+.1,.09,.12,metal);
+for(let i=-2;i<=2;i++)box('Zunanja zarjavela rešetka',wx+i*.43,wy,front-.28,.045,wh+.13,.055,rust);
+box('Prečka okna',wx,wy,front-.28,ww,.045,.055,rust);
+// Pavement visible outside window.
+box('Zunanji pločnik',-1.0,-.08,-4.2,6,.16,2.8,mat(0x888986));
+for(let i=0;i<5;i++)box('Stik pločnika',-3.4+i*1.1,.008,-4.2,.025,.012,2.7,mat(0x575a58));
+for(let i=0;i<2;i++)box('Stik pločnika',-1,.009,-5.0+i*.8,5.8,.012,.025,mat(0x575a58));
+
+// Four square human-height cages: two along each side wall.
+function cage(idx,x,z){
+ const g=group('Kovinska kletka '+idx);
+ const width=1.45,depth=1.45,height=2.35,y=height/2;
+ function b(n,px,py,pz,w,h,d,m=metal){const o=box(n,px,py,pz,w,h,d,m,g);return o}
+ // vertical corner uprights and top/bottom rails
+ for(const xx of [-width/2,width/2])for(const zz of [-depth/2,depth/2])b('Robni steber',xx,y,zz,.075,height,.075,rust);
+ for(const yy of [.08,height-.05]){
+  b('Zgornji in spodnji okvir',0,yy,-depth/2,width,.09,.09,metal);
+  b('Zgornji in spodnji okvir',0,yy,depth/2,width,.09,.09,metal);
+  b('Stranski okvir',-width/2,yy,0,.09,.09,depth,metal);
+  b('Stranski okvir',width/2,yy,0,.09,.09,depth,metal);
+ }
+ for(let i=1;i<10;i++){
+  const xx=-width/2+i*width/10;
+  b('Navpična kovinska palica',xx,y,-depth/2,.045,height-.1,.045,metal);
+  b('Navpična kovinska palica',xx,y,depth/2,.045,height-.1,.045,metal);
+  const zz=-depth/2+i*depth/10;
+  b('Navpična kovinska palica',-width/2,y,zz,.045,height-.1,.045,metal);
+  b('Navpična kovinska palica',width/2,y,zz,.045,height-.1,.045,metal);
+ }
+ // Closed gate on the side facing the centre aisle, with visible lock.
+ const face=x<0?width/2:-width/2;
+ for(let i=-2;i<=2;i++)b('Palice vrat',face,y,i*.20,.055,height-.18,.055,metal);
+ b('Prečka vrat',face,y-height/2+.1,0,.08,.10,1.05,rust);
+ b('Ključavnica',face+(x<0?.09:-.09),.92,.58,.13,.22,.12,black);
+ g.position.set(x,0,z);
+}
+cage(1,-3.38,-1.45);cage(2,-3.38,1.45);
+cage(3,3.38,-1.45);cage(4,3.38,1.45);
+
+// A few worn little toys scattered on the floor.
+const toyMats=[mat(0x8c6653),mat(0x777c69),mat(0xaaa18d),mat(0x777e84)];
+const toyPositions=[[-1.9,.12,-.7],[.55,.10,.9],[-.65,.10,1.9],[1.8,.12,-1.35],[-2.8,.10,1.0]];
+toyPositions.forEach((p,i)=>{
+ const t=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.22),toyMats[i%toyMats.length]);
+ t.position.set(...p);t.rotation.y=i*.7;t.castShadow=true;t.receiveShadow=true;scene.add(t);
+});
+
+// Small rough stains on floor.
+for(const [x,z,sx,sz] of [[-3.7,-1.8,.8,.35],[3.5,1.8,.6,.3],[-.5,2.1,.7,.25]]){
+ const stain=new THREE.Mesh(new THREE.CircleGeometry(.5,20),new THREE.MeshBasicMaterial({color:0x353936,transparent:true,opacity:.26}));
+ stain.rotation.x=-Math.PI/2;stain.scale.set(sx,sz,1);stain.position.set(x,.006,z);scene.add(stain);
+}
+
+// Simple mobile joystick and look drag.
+let moveX=0,moveY=0,joyPointer=null,lookPointer=null,lastX=0,lastY=0;
+const joy=document.querySelector('#joy'),nub=document.querySelector('#nub'),look=document.querySelector('#look');
+joy.addEventListener('pointerdown',e=>{joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);});
+joy.addEventListener('pointermove',e=>{
+ if(e.pointerId!==joyPointer)return;
+ const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=e.clientX-cx,dy=e.clientY-cy;const len=Math.hypot(dx,dy),max=39;
+ if(len>max){dx=dx/len*max;dy=dy/len*max;}
+ moveX=dx/max;moveY=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`;
+});
+function releaseJoy(e){if(e.pointerId===joyPointer){joyPointer=null;moveX=moveY=0;nub.style.transform='translate(0,0)';}}
+joy.addEventListener('pointerup',releaseJoy);joy.addEventListener('pointercancel',releaseJoy);
+look.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(e.pointerId);});
+look.addEventListener('pointermove',e=>{
+ if(e.pointerId!==lookPointer)return;
+ const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+ yaw-=dx*.004;pitch-=dy*.003;pitch=Math.max(-1.15,Math.min(1.15,pitch));
+});
+look.addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null;});
+look.addEventListener('pointercancel',()=>lookPointer=null);
+
+const clock=new THREE.Clock();
+const bounds={x:4.05,z:2.25};
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const dir=forward.multiplyScalar(-moveY).add(right.multiplyScalar(moveX));
+ if(dir.lengthSq()>1)dir.normalize();
+ camera.position.addScaledVector(dir,dt*2.15);
+ camera.position.x=Math.max(-bounds.x,Math.min(bounds.x,camera.position.x));
+ camera.position.z=Math.max(-bounds.z,Math.min(bounds.z,camera.position.z));
+ camera.position.y=1.62;
+ camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body></html>
