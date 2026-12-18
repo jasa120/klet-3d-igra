@@ -9,9 +9,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171a1c;fon
 #view{display:block;width:100%;height:100%;touch-action:none}
 #hint{position:fixed;top:12px;left:12px;right:12px;text-align:center;font-size:13px;color:#e5e8e9;text-shadow:0 2px 5px #000;pointer-events:none}
 #cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border:1px solid #ffffff99;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-#joy{position:fixed;left:22px;bottom:25px;width:118px;height:118px;border-radius:50%;background:#ffffff1c;border:1px solid #ffffff55;touch-action:none}
+#joy{position:fixed;left:22px;bottom:25px;width:118px;height:118px;border-radius:50%;background:#ffffff1c;border:1px solid #ffffff55;touch-action:none; -webkit-user-select:none;user-select:none}
 #nub{position:absolute;left:35px;top:35px;width:48px;height:48px;border-radius:50%;background:#ffffff55;border:1px solid #ffffff99}
-#look{position:fixed;right:0;bottom:0;width:58%;height:58%;touch-action:none}
+#look{position:fixed;right:0;bottom:0;width:58%;height:58%;touch-action:none; -webkit-user-select:none;user-select:none}
 #tag{position:fixed;right:12px;top:12px;background:#0008;padding:7px 10px;border-radius:8px;font-size:11px;color:#ddd}
 </style>
 </head>
@@ -20,12 +20,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171a1c;fon
 <div id="hint">Povleci desno stran zaslona za pogled • Leva palica za hojo</div>
 <div id="cross"></div><div id="tag">3D PREDOGLED · KLET</div>
 <div id="joy"><div id="nub"></div></div><div id="look"></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script>
-const THREE = window.THREE;
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const canvas=document.querySelector('#view');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+let renderer;
+try {
+ renderer=new THREE.WebGLRenderer({canvas,antialias:true, powerPreference:'high-performance'});
+} catch (error) {
+ document.body.innerHTML='<div style="padding:24px;font:16px system-ui;color:white;background:#171a1c;height:100vh"><h2>3D-prikaz se ni mogel zagnati</h2><p>Brskalnik trenutno ne omogoča WebGL prikaza. Poskusi odpreti stran neposredno v Safariju in osvežiti.</p><p style="color:#aaa;font-size:12px">'+String(error).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p></div>';
+ throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
@@ -38,7 +43,7 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x737b80);
 scene.fog=new THREE.Fog(0x737b80,13,31);
 const camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.05,80);
-camera.position.set(0,1.62,-4.25);
+camera.position.set(0,1.62,1.85);
 let yaw=0,pitch=0;
 const hemi=new THREE.HemisphereLight(0xb9c5ce,0x353330,1.0);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xc5d0d7,1.4);sun.position.set(-5,9,-7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
